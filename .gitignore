@@ -1,8 +1,29 @@
-__pycache__
-checkpoints*
-target_feats
-samples
+
+# Python cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Model checkpoints and features
+checkpoints*/
+target_feats/
+
+# Sample and experiment data
+samples/
+experiment_results/
+*.wav
+*.m4a
 *.mp3
-*.DS_Store
+*.flac
+
+# Archives
 *.zip
-vpc_results*ipynb
+*.tar
+*.gz
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Environment and secrets
+.env
