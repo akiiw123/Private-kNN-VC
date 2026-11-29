@@ -27,3 +27,33 @@ Thumbs.db
 
 # Environment and secrets
 .env
+
+# Local environments and tool caches
+.venv/
+venv/
+.pytest_cache/
+
+# Private local inputs and generated files
+/outputs/
+/record1.ipynb
+/requirements_current.txt
+*.aac
+*.ogg
+*.opus
+*.wma
+*.aiff
+*.aif
+*.webm
+
+# Model binaries outside the checkpoint directories
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# Local credentials
+.env.*
+!.env.example
+*.pem
+*.key

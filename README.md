@@ -1,25 +1,65 @@
-# Private kNN-VC
+# VoiceGuard · Private kNN-VC
 
-Here are the relevant resources for our submission. They include samples of anonymized speech, the full results of the VPC evaluation, as well as code and instructions to run the model.
+VoiceGuard 是基于 Private kNN-VC 的本地语音匿名化演示。可以在 Gradio 页面上传语音、选择预设目标说话人并试听或下载结果，也可以通过 [Python API](API.md) 处理单个音频文件。
 
-## Samples
+## 安装
 
-You can listen to some samples [here](https://carlosfranzreb.github.io/2025/05/23/private-knnvc.html).
+以下命令以 Windows PowerShell 和 Python 3.10 为例。从仓库根目录运行。
 
-You can also download the samples, which can be found in the released ZIP file called "samples.zip". Folders are named by the model configuration: The file names consist of the source file and target speaker, combined with underscores.
+```powershell
+py -3.10 -m venv .venv
+```
 
-We have used four target speakers, whose WavLM features you can find in "target_feats.zip". The four speakers are named by their indices, and correspond to the following LibriTTS speakers:
+先安装同版本的 PyTorch 和 TorchAudio。根据设备选择其中一条命令。
 
-- `0.pt`-> 7585 (female)
-- `1.pt`-> 6967 (female)
-- `2.pt`-> 6077 (male)
-- `3.pt`-> 517 (male)
+```powershell
+# NVIDIA GPU（CUDA 12.1）
+.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+# CPU
+.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+```
 
-## How to run the model
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-We have developed a self-contained version of the model as a demo. Run the notebook `demo.ipynb` to see how it works.
-We provide all model weights as a release in this repository.
-You can also find the code for training the phone and duration predictors in the folder "train_predictors".
+其他平台或 CUDA 构建见 [PyTorch 官方安装说明](https://pytorch.org/get-started/previous-versions/)。
+
+## 准备模型文件
+
+从可信来源取得权重和目标说话人特征。上游发布资源见 [Private kNN-VC Releases](https://github.com/carlosfranzreb/private_knnvc/releases)。将文件按以下相对路径放置。
+
+```text
+checkpoints/
+  WavLM-Large.pt
+  phone_decoder.pt
+  duration_decoder.pt
+  knnvc/
+    hifigan.pt
+    hifigan.json
+target_feats/
+  0.pt
+  1.pt
+  2.pt
+  3.pt
+```
+
+`target_feats/` 仅放按索引连续命名的特征文件。上游四个索引对应的 LibriTTS 说话人依次为 7585、6967、6077 和 517。权重、特征、测试音频和生成文件均存放在本地。
+
+## 运行页面
+
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+
+打开 [本地页面](http://127.0.0.1:7860)。上传音频，选择目标说话人，再点击开始语音匿名化。程序在首次处理时加载模型，有可用 CUDA 时选择 GPU，否则选择 CPU。结果保存在 `outputs/`，格式为 16 kHz 单声道 WAV。
+
+使用 Python 调用时参见 [API.md](API.md)。`test_api.py` 是手动推理脚本，按当前代码需要 CUDA 和 `experiment_results/Chinese/Chinese-original.wav`，并写入 `experiment_results/api_test_0.wav` 到 `api_test_3.wav`。这些输出路径必须尚未被占用。
+
+## 上游研究资源
+
+可另行安装 JupyterLab 以运行 `demo.ipynb` 和 `create_samples.ipynb`。Notebook 中的设备与音频路径需按本机环境调整。可试听 [上游演示样本](https://carlosfranzreb.github.io/2025/05/23/private-knnvc.html)。许可证见 [LICENSE.txt](LICENSE.txt)。
+
 
 ## How to reproduce our experiments
 
@@ -33,8 +73,8 @@ Open a terminal and change directory to the location where you want to install t
 
 ```bash
 git clone https://github.com/carlosfranzreb/spkanon_eval
-cd ..
-bash ./spkanon_eval/build/framework.sh
+cd spkanon_eval
+bash ./build/framework.sh
 ```
 
 ### 2. Add the model
@@ -76,12 +116,12 @@ python spkanon_eval/run.py --config ./vpc2024/spane_cfg.yaml
 
 To run the VPC evaluation, you have to install it following their instructions, which you can find in their [GitHub repository](https://github.com/Voice-Privacy-Challenge/Voice-Privacy-Challenge-2024). You should install it beside SpAnE.
 
-Then, you need to create the necessary datafiles with the Python script `vpc2024/create_datafiles_vpc.py`, which you can download from the resources. The script takes two arguments:
+Then, you need to create the necessary datafiles with the Python script `vpc2024/create_datafiles_vpc.py`, in this repository. Set its SPKANON_DIR and VPC_DIR to the local installations and supply the create_dirs.sh helper expected at SPKANON_DIR/vpc2024/create_dirs.sh. That helper is absent from this repository. The script takes two arguments:
 
 1. `suffix`: how the experiment is called. The VPC folders with the anonymized data will be appended this suffix, e.g. "iemocap_experiment1".
 2. `data_dir`: the directory where the anonymized data is found. Check the parameter `log_dir` from the SpAnE inference configuration.
 
-Once the datafiles have been created, you can run the VPC evaluation with the following bash script:
+Run `python vpc2024/create_datafiles_vpc.py SUFFIX DATA_DIR` from the project root after those prerequisites are in place. Once the datafiles have been created, you can run the VPC evaluation with the following bash script:
 
 ```bash
 SUFFIX=your_suffix_here

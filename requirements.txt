@@ -1,0 +1,9 @@
+# Local Gradio UI and Python inference API.
+# Install the matching CPU or CUDA wheels first as described in README.md.
+torch==2.5.1
+torchaudio==2.5.1
+gradio==6.32.0
+imageio-ffmpeg==0.8.1
+numpy==2.2.6
+scikit-learn==1.7.2
+tqdm==4.70.1
