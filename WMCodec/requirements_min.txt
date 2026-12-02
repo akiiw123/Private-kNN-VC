@@ -1,7 +1,0 @@
-# WMCodec 推理精简依赖（适配 Python 3.12 + 新版 torch）
-# torch / torchaudio / soundfile 已随 AudioSeal 安装，无需重复装
-numpy
-scipy
-librosa
-numba
-einops
