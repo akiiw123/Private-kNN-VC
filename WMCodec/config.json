@@ -27,8 +27,8 @@
 
 
     "Audio": {"n_code_groups": 1,
-    "residul_layer": 16,
-    "infer_need_layer": 16,
+    "residul_layer":16,
+    "infer_need_layer":16,
     "n_codes": 1024,
     "codebook_weight": 512,    
     "codebook_loss_lambda": 1.0,
