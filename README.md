@@ -1,138 +1,358 @@
-# VoiceGuard · Private kNN-VC
+# VoiceGuard — 语音隐私保护与水印验证平台
 
-VoiceGuard 是基于 Private kNN-VC 的本地语音匿名化演示。可以在 Gradio 页面上传语音、选择预设目标说话人并试听或下载结果，也可以通过 [Python API](API.md) 处理单个音频文件。
+**VoiceGuard** 是一个基于深度学习的语音隐私保护与真实性验证平台，集成 Private kNN-VC、AudioSeal 和 WMCodec 三种模型，实现语音匿名化、音频水印嵌入与检测，以及编解码过程中的水印鲁棒性验证。
 
-## 安装
+项目采用 Gradio 构建交互式 Web 界面，支持音频上传、模型处理、结果试听和文件下载。
 
-以下命令以 Windows PowerShell 和 Python 3.10 为例。从仓库根目录运行。
+---
 
-```powershell
-py -3.10 -m venv .venv
-```
+## 1. 项目介绍
 
-先安装同版本的 PyTorch 和 TorchAudio。根据设备选择其中一条命令。
+随着语音合成和语音克隆技术的发展，语音数据中的个人身份信息面临着越来越多的隐私风险。VoiceGuard 尝试结合语音匿名化与音频水印技术，为语音数据提供隐私保护和真实性验证能力。
 
-```powershell
-# NVIDIA GPU（CUDA 12.1）
-.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
-# CPU
-.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-```
+项目主要包含三个功能模块：
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+### 1.1 Private kNN-VC：语音匿名化
 
-其他平台或 CUDA 构建见 [PyTorch 官方安装说明](https://pytorch.org/get-started/previous-versions/)。
+基于 Private kNN-VC 实现说话人音色转换。
 
-## 准备模型文件
+主要功能：
+- 上传原始语音文件。
+- 选择预设目标说话人。
+- 将输入语音转换为目标说话人的音色。
+- 生成匿名化后的音频文件。
+- 支持在线试听和下载。
 
-从可信来源取得权重和目标说话人特征。上游发布资源见 [Private kNN-VC Releases](https://github.com/carlosfranzreb/private_knnvc/releases)。将文件按以下相对路径放置。
+当前提供四个预设目标说话人：
+
+| 索引 | 对应 LibriTTS 说话人 | 性别 |
+|---|---|---|
+| 0 | 7585 | 女 |
+| 1 | 6967 | 女 |
+| 2 | 6077 | 男 |
+| 3 | 517 | 男 |
+
+### 1.2 AudioSeal：音频水印嵌入与检测
+
+基于 AudioSeal 实现音频水印处理。
+
+主要功能：
+- 上传待处理音频。
+- 设置水印嵌入强度。
+- 将水印嵌入音频。
+- 生成带水印的音频文件。
+- 检测音频是否包含水印。
+- 输出水印概率、检测结果和提取的消息位。
+
+### 1.3 WMCodec：音频编解码与水印验证
+
+基于 WMCodec 实现神经音频编解码和水印鲁棒性验证。
+
+主要功能：
+- 上传待处理音频。
+- 输入待写入的水印信息。
+- 选择不同的音频攻击类型。
+- 执行音频编解码与重建。
+- 提取并验证水印。
+- 输出写入水印、提取水印、匹配位数、准确率和 Cross Entropy。
+
+支持的攻击类型：
+
+- CLP
+- RSP-90
+- Noise-W35
+- SS-01
+- AS-90
+- EA-0301
+- LP5000
+
+---
+
+## 2. 项目结构
 
 ```text
-checkpoints/
-  WavLM-Large.pt
-  phone_decoder.pt
-  duration_decoder.pt
-  knnvc/
-    hifigan.pt
-    hifigan.json
-target_feats/
-  0.pt
-  1.pt
-  2.pt
-  3.pt
+VoiceGuard/
+│
+├── app_integrated.py          # 三模型整合版前端
+├── app.py                     # 原始 kNN-VC 前端
+├── knnvc_api.py               # Private kNN-VC 接口
+├── demo_model.py              # 模型推理相关代码
+├── hifigan.py                 # HiFi-GAN 相关代码
+│
+├── AudioSeal/
+│   ├── audioseal_api.py       # AudioSeal 接口
+│   └── ...                    # 模型相关代码
+│
+├── WMCodec/
+│   ├── wmcodec_api.py         # WMCodec 接口
+│   ├── config.json            # 模型配置
+│   ├── models.py
+│   ├── watermark.py
+│   ├── meldataset.py
+│   ├── modules/
+│   └── quantization/
+│
+├── private_knnvc/             # Private kNN-VC 模型代码
+├── wavlm/                     # WavLM 相关代码
+├── train_predictors/          # 预测器训练代码
+├── vpc2024/                   # VPC 评测相关文件
+│
+├── create_samples.ipynb
+├── demo.ipynb
+├── demo_model.py
+├── test_api.py
+│
+├── requirements.txt
+├── .gitignore
+├── README.md
+├── API.md
+└── LICENSE.txt
 ```
 
-`target_feats/` 仅放按索引连续命名的特征文件。上游四个索引对应的 LibriTTS 说话人依次为 7585、6967、6077 和 517。权重、特征、测试音频和生成文件均存放在本地。
+说明：
 
-## 运行页面
+模型权重文件不随普通源码仓库提交，需要按照各模型的要求单独准备。
 
-```powershell
-.\.venv\Scripts\python.exe app.py
-```
+---
 
-打开 [本地页面](http://127.0.0.1:7860)。上传音频，选择目标说话人，再点击开始语音匿名化。程序在首次处理时加载模型，有可用 CUDA 时选择 GPU，否则选择 CPU。结果保存在 `outputs/`，格式为 16 kHz 单声道 WAV。
+## 3. 环境要求
 
-使用 Python 调用时参见 [API.md](API.md)。`test_api.py` 是手动推理脚本，按当前代码需要 CUDA 和 `experiment_results/Chinese/Chinese-original.wav`，并写入 `experiment_results/api_test_0.wav` 到 `api_test_3.wav`。这些输出路径必须尚未被占用。
+推荐使用独立 Python 环境。
 
-## 上游研究资源
+当前项目本地开发环境：
 
-可另行安装 JupyterLab 以运行 `demo.ipynb` 和 `create_samples.ipynb`。Notebook 中的设备与音频路径需按本机环境调整。可试听 [上游演示样本](https://carlosfranzreb.github.io/2025/05/23/private-knnvc.html)。许可证见 [LICENSE.txt](LICENSE.txt)。
+| 项目 | 版本或配置 |
+|---|---|
+| 操作系统 | Windows |
+| Python | 3.10.22 |
+| PyTorch | 2.5.1+cu121 |
+| TorchAudio | 2.5.1+cu121 |
+| CUDA | 12.1 对应的 PyTorch 构建 |
+| GPU | NVIDIA GPU |
+| Gradio | 6.x |
 
+上述为本地开发环境记录，其他系统和硬件环境需要重新验证。
 
-## How to reproduce our experiments
+---
 
-We have summarized the most important results in the CSV file called "vpc_results.csv".
+## 4. 安装与配置
 
-The model is implemented to work with the [SpAnE framework](https://github.com/carlosfranzreb/spane). All datasets required by the VPC evaluation are anonymized with SpAnE. Then, the datafiles for the VPC 2024 evaluation are created and the evaluation is run.
-
-### 1. Install SpAnE
-
-Open a terminal and change directory to the location where you want to install the software.
+### 4.1 克隆仓库
 
 ```bash
-git clone https://github.com/carlosfranzreb/spkanon_eval
-cd spkanon_eval
-bash ./build/framework.sh
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd VoiceGuard
 ```
 
-### 2. Add the model
+请将命令中的地址替换为自己的 GitHub 仓库地址。
 
-Now, to add the code of private kNN-VC to SpAnE, place the folder `private_knnvc` there. It should be placed at the root directory of SpAnE for all the paths set in the config to work.
-
-### 3. Download the model checkpoints
-
-The model checkpoints are all zipped together in the released `checkpoints.zip` file. Unzip them at the same level as `private_knnvc`. The structure should be like follows:
+### 4.2 创建 Python 环境
 
 ```bash
-spkanon_eval/       # root directory
-    spkanon_eval/   # this is the source code of the framework
-    private_knnvc/  # this is the model code
-    checkpoints/    # here are the model checkpoints
+conda create -n voiceguard python=3.10 -y
+conda activate voiceguard
 ```
 
-### 4. Run the inference
+### 4.3 安装 PyTorch
 
-The configuration file to run the inference is called `vpc2024/spane_cfg.yaml`. There you will find comments explaining the most relevant parameters.
-
-#### Datasets
-
-One parameter which you will definitely need to change is `data.config.root_folder`, where you have to write the location of the directory that contains all the datasets. To run the VPC24 evaluation, you will need:
-
-1. Their LibriSpeech test and dev sets, which they have converted from FLAC to WAV. See the [VPC repository](https://github.com/Voice-Privacy-Challenge/Voice-Privacy-Challenge-2024).
-2. the original LibriSpeech train-clean-360, which you can download from [OpenSLR](https://www.openslr.org/12).
-3. The IEMOCAP datasets, for which you have to [request access from USC](https://sail.usc.edu/iemocap/iemocap_release.htm).
-
-For the target speakers, we use a subset from LibriTTS train-other-500. You can download it from [OpenSLR](https://openslr.org/60/).
-
-Then you can run the inference where all data is anonymized with the following command from the root, where the configuration file is expected to be:
+如果使用支持 CUDA 12.1 的 NVIDIA GPU 环境：
 
 ```bash
-python spkanon_eval/run.py --config ./vpc2024/spane_cfg.yaml
+pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
 ```
 
-### 5. Run the VPC evaluation
+如果没有 NVIDIA GPU，需要根据实际环境安装兼容的 CPU 版本。
 
-To run the VPC evaluation, you have to install it following their instructions, which you can find in their [GitHub repository](https://github.com/Voice-Privacy-Challenge/Voice-Privacy-Challenge-2024). You should install it beside SpAnE.
-
-Then, you need to create the necessary datafiles with the Python script `vpc2024/create_datafiles_vpc.py`, in this repository. Set its SPKANON_DIR and VPC_DIR to the local installations and supply the create_dirs.sh helper expected at SPKANON_DIR/vpc2024/create_dirs.sh. That helper is absent from this repository. The script takes two arguments:
-
-1. `suffix`: how the experiment is called. The VPC folders with the anonymized data will be appended this suffix, e.g. "iemocap_experiment1".
-2. `data_dir`: the directory where the anonymized data is found. Check the parameter `log_dir` from the SpAnE inference configuration.
-
-Run `python vpc2024/create_datafiles_vpc.py SUFFIX DATA_DIR` from the project root after those prerequisites are in place. Once the datafiles have been created, you can run the VPC evaluation with the following bash script:
+### 4.4 安装其他依赖
 
 ```bash
-SUFFIX=your_suffix_here
-cd /path/to/Voice-Privacy-Challenge-2024
-pip install -r ./requirements.txt
-apt update && apt install -y zip
-python run_evaluation.py --config configs/eval_pre.yaml --overwrite "{\"anon_data_suffix\": \"_$SUFFIX\"}" --force_compute True
-python run_evaluation.py --config configs/eval_post.yaml --overwrite "{\"anon_data_suffix\": \"_$SUFFIX\"}" --force_compute True
-results_summary_path_orig=exp/results_summary/eval_orig${SUFFIX}/results_orig.txt # the same value as $results_summary_path in configs/eval_pre.yaml
-results_summary_path_anon=exp/results_summary/eval_anon${SUFFIX}/results_anon.txt # the same value as $results_summary_path in configs/eval_post.yaml
-results_exp=exp/results_summary
-{ cat "${results_summary_path_orig}"; echo; cat "${results_summary_path_anon}"; } > "${results_exp}/result_for_rank${SUFFIX}"
-zip ${results_exp}/result_for_submission${SUFFIX}.zip -r exp/asr/*${SUFFIX} exp/asr/*${SUFFIX}.csv exp/ser/*${SUFFIX}.csv exp/results_summary/*${SUFFIX}* exp/asv_orig/*${SUFFIX} exp/asv_orig/*${SUFFIX}.csv exp/asv_anon${SUFFIX}
+pip install -r requirements.txt
 ```
+
+### 4.5 检查环境
+
+```bash
+python -c "import torch, gradio, soundfile, audioseal; print('Torch:', torch.__version__); print('CUDA:', torch.cuda.is_available()); print('Gradio:', gradio.__version__)"
+```
+
+---
+
+## 5. 模型权重准备
+
+模型权重不直接存放在 GitHub 普通源码目录中，需要单独下载或配置。
+
+### 5.1 Private kNN-VC
+
+按照原始 Private kNN-VC 项目的 Release 和模型说明准备：
+
+- WavLM 相关权重。
+- HiFi-GAN 相关权重。
+- Phone 和 Duration Predictor 相关权重。
+- 四个目标说话人的特征文件。
+
+四个目标说话人特征索引分别为 0、1、2、3。
+
+原项目及实验资源：
+
+https://github.com/carlosfranzreb/Private-kNN-VC
+
+### 5.2 AudioSeal
+
+安装 AudioSeal 依赖：
+
+```bash
+pip install audioseal soundfile
+```
+
+AudioSeal 使用 generator 和 detector 两组预训练权重。
+
+Windows 本地缓存目录：
+
+```text
+C:\Users\<用户名>\.cache\audioseal\
+```
+
+对应缓存文件名：
+
+```text
+0f195d476dd87ca1bd7b09e6
+94c8df0b1d5ea8e45af4c884
+```
+
+权重来源：
+
+- Generator: https://hf-mirror.com/facebook/audioseal/resolve/main/generator_base.pth
+- Detector: https://hf-mirror.com/facebook/audioseal/resolve/main/detector_base.pth
+
+注意：缓存文件名是程序使用的哈希名称，不要直接将下载的原始文件名作为缓存文件名。
+
+### 5.3 WMCodec
+
+WMCodec 模型权重目录：
+
+```text
+WMCodec/
+└── save_model/
+    ├── config.json
+    └── g_00150000
+```
+
+其中：
+
+- `config.json`：模型配置。
+- `g_00150000`：模型权重文件。
+
+请按照 `WMCodec/WMCodec复现指南.md` 中的说明下载权重，并放置在对应目录。
+
+---
+
+## 6. 启动项目
+
+在项目根目录执行：
+
+```bash
+conda activate voiceguard
+python app_integrated.py
+```
+
+启动成功后，在浏览器访问：
+
+```text
+http://127.0.0.1:7861
+```
+
+项目提供三个主要功能页面：
+
+1. 语音匿名化：Private kNN-VC。
+2. 水印嵌入与检测：AudioSeal。
+3. 编解码与水印验证：WMCodec。
+
+首次使用模型时会加载对应模型及其权重。
+
+---
+
+## 7. API 接口
+
+项目将三个模型封装为独立的 Python 接口：
+
+| 模块 | API 类 | 主要功能 |
+|---|---|---|
+| Private kNN-VC | `PrivateKnnVC` | 文件级语音匿名化 |
+| AudioSeal | `AudioSealAPI` | 水印嵌入与检测 |
+| WMCodec | `WMCodecAPI` | 音频编解码、水印写入与提取 |
+
+相关接口说明：
+
+- `knnvc_api.py`
+- `AudioSeal/AUDIOSEAL_API.md`
+- `WMCodec/WMCodec_API.md`
+- `API.md`
+
+---
+
+## 8. 输出结果
+
+所有模型生成的音频文件默认保存至：
+
+```text
+outputs/
+```
+
+输出文件包括：
+
+- 匿名化语音。
+- AudioSeal 水印音频。
+- WMCodec 编解码重建音频。
+
+实际检测结果在 Web 页面对应模块中展示。
+
+---
+
+## 9. 项目说明与注意事项
+
+1. 模型推理需要准备对应的预训练权重。
+2. 使用 GPU 时，需要保证 NVIDIA 驱动、CUDA 对应的 PyTorch 构建及模型运行环境兼容。
+3. WMCodec 输入音频在整合前端中会转换为 24 kHz 单声道 WAV，且时长必须大于 1.125 秒。
+4. AudioSeal 的检测结果取决于输入音频及检测阈值。
+5. 模型输出结果仅代表对应模型的处理与检测结果，不应将单次检测结果视为绝对真实性证明。
+6. 请勿上传包含个人隐私的原始语音或模型权重到公开仓库。
+
+---
+
+## 10. 项目来源与参考
+
+本项目整合并使用以下相关开源模型与研究：
+
+- Private kNN-VC：语音匿名化。
+- AudioSeal：音频水印嵌入与检测。
+- WMCodec：端到端神经语音编解码与深度水印。
+
+Private kNN-VC 原项目：
+
+https://github.com/carlosfranzreb/Private-kNN-VC
+
+SpAnE 框架：
+
+https://github.com/carlosfranzreb/spane
+
+AudioSeal：
+
+https://github.com/facebookresearch/audioseal
+
+---
+
+## 11. 项目状态
+
+VoiceGuard 当前已完成本地三模型接口整合与 Gradio 交互界面搭建。
+
+后续工作：
+
+- 完善项目部署配置。
+- 完成华为云服务器环境配置。
+- 实现云端运行与访问。
+- 完成云端模型功能测试。
+- 完善项目文档与演示材料。
+
+---
+
+**VoiceGuard — Speech Privacy Protection & Watermark Verification.**
