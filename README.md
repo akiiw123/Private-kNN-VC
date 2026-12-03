@@ -74,7 +74,6 @@
 VoiceGuard/
 │
 ├── app_integrated.py          # 三模型整合版前端
-├── app.py                     # 原始 kNN-VC 前端
 ├── knnvc_api.py               # Private kNN-VC 接口
 ├── demo_model.py              # 模型推理相关代码
 ├── hifigan.py                 # HiFi-GAN 相关代码
