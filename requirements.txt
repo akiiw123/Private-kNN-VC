@@ -1,9 +1,29 @@
-# Local Gradio UI and Python inference API.
-# Install the matching CPU or CUDA wheels first as described in README.md.
+
+# ===================================
+# VoiceGuard - Python Dependencies
+# Python 3.10
+# ===================================
+
+# Deep Learning
 torch==2.5.1
 torchaudio==2.5.1
+
+# Frontend
 gradio==6.32.0
+
+# AudioSeal
+audioseal
+soundfile
+
+# Audio Processing
 imageio-ffmpeg==0.8.1
 numpy==2.2.6
+scipy
+librosa
+numba
+einops
+matplotlib
+
+# Private kNN-VC
 scikit-learn==1.7.2
 tqdm==4.70.1
