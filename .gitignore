@@ -57,3 +57,14 @@ venv/
 !.env.example
 *.pem
 *.key
+
+# Additional model checkpoints
+WMCodec/save_model/g_00150000
+**/save_model/g_00150000
+
+# Test audio directories
+**/test_wavs/
+
+# Model cache
+.cache/
+
